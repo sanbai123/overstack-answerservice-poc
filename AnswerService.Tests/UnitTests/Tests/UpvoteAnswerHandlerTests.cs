@@ -1,0 +1,146 @@
+using AnswerService.Application.Commands.AnswerCommands;
+using AnswerService.Application.Handlers;
+using AnswerService.Application.Resources;
+using AnswerService.Domain.Entities;
+using AnswerService.Tests.Mocks;
+using AnswerService.Tests.UnitTests.Fixtures;
+using Xunit;
+using AnswerService.Tests.Traits;
+
+namespace AnswerService.Tests.UnitTests.Tests;
+
+[UnitTest]
+public class UpvoteAnswerHandlerTests
+{
+    private readonly VoteAnswerHandler _upvoteAnswerHandler = new(
+        RepositoryMocks.GetMockUnitOfWork().Object,
+        RepositoryMocks.GetMockVoteTypeRepository().Object,
+        EntityProviderMocks.GetMockUserProvider().Object,
+        BaseEventProducerFixture.GetBaseEventProducerConfiguration(),
+        MapperFixture.GetMapperConfiguration());
+
+    [Fact]
+    public async Task Handle_ValidUpvote_ReturnsSuccess()
+    {
+        //Arrange
+        var command = new UpvoteAnswerCommand(3, 3);
+
+        //Act
+        var result = await _upvoteAnswerHandler.Handle(command, CancellationToken.None);
+
+        //Assert
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Data);
+    }
+
+    [Fact]
+    public async Task Handle_ChangingExistingDownvoteToUpvote_ReturnsSuccess()
+    {
+        //Arrange
+        var command = new UpvoteAnswerCommand(1, 3);
+
+        //Act
+        var result = await _upvoteAnswerHandler.Handle(command, CancellationToken.None);
+
+        //Assert
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Data);
+    }
+
+    [Fact]
+    public async Task Handle_UserDoesNotExist_ReturnsUserNotFound()
+    {
+        //Arrange
+        var command = new UpvoteAnswerCommand(1, 0);
+
+        //Act
+        var result = await _upvoteAnswerHandler.Handle(command, CancellationToken.None);
+
+        //Assert
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorMessage.UserNotFound, result.ErrorMessage);
+        Assert.Null(result.Data);
+    }
+
+    [Fact]
+    public async Task Handle_AnswerDoesNotExist_ReturnsAnswerNotFound()
+    {
+        //Arrange
+        var command = new UpvoteAnswerCommand(0, 2);
+
+        //Act
+        var result = await _upvoteAnswerHandler.Handle(command, CancellationToken.None);
+
+        //Assert
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorMessage.AnswerNotFound, result.ErrorMessage);
+        Assert.Null(result.Data);
+    }
+
+    [Fact]
+    public async Task Handle_UserVotesOnOwnAnswer_ReturnsCannotVoteForOwnPost()
+    {
+        //Arrange
+        var command = new UpvoteAnswerCommand(1, 1);
+
+        //Act
+        var result = await _upvoteAnswerHandler.Handle(command, CancellationToken.None);
+
+        //Assert
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorMessage.CannotVoteForOwnPost, result.ErrorMessage);
+        Assert.Null(result.Data);
+    }
+
+    [Fact]
+    public async Task Handle_VoteTypeMissingFromRepository_ReturnsVoteTypeNotFound()
+    {
+        //Arrange
+        var upvoteAnswerHandler = new VoteAnswerHandler(
+            RepositoryMocks.GetMockUnitOfWork().Object,
+            RepositoryMocks.GetEmptyMockRepository<VoteType>().Object,
+            EntityProviderMocks.GetMockUserProvider().Object,
+            BaseEventProducerFixture.GetBaseEventProducerConfiguration(),
+            MapperFixture.GetMapperConfiguration()
+        );
+        var command = new UpvoteAnswerCommand(1, 4);
+
+        //Act
+        var result = await upvoteAnswerHandler.Handle(command, CancellationToken.None);
+
+        //Assert
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorMessage.VoteTypeNotFound, result.ErrorMessage);
+        Assert.Null(result.Data);
+    }
+
+    [Fact]
+    public async Task Handle_UserReputationBelowUpvoteThreshold_ReturnsTooLowReputation()
+    {
+        //Arrange
+        var command = new UpvoteAnswerCommand(1, 2);
+
+        //Act
+        var result = await _upvoteAnswerHandler.Handle(command, CancellationToken.None);
+
+        //Assert
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorMessage.TooLowReputation, result.ErrorMessage);
+        Assert.Null(result.Data);
+    }
+
+    [Fact]
+    public async Task Handle_UserAlreadyUpvotedAnswer_ReturnsVoteAlreadyGiven()
+    {
+        //Arrange
+        var command = new UpvoteAnswerCommand(2, 3);
+
+        //Act
+        var result = await _upvoteAnswerHandler.Handle(command, CancellationToken.None);
+
+        //Assert
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorMessage.VoteAlreadyGiven, result.ErrorMessage);
+        Assert.Null(result.Data);
+    }
+}

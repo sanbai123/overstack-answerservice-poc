@@ -1,0 +1,28 @@
+using AnswerService.Application.Enums;
+using AnswerService.Application.Extensions;
+using AnswerService.Application.Queries.VoteType;
+using AnswerService.Application.Resources;
+using AnswerService.Domain.Interfaces.Repository.Cache;
+using AnswerService.Domain.Results;
+using MediatR;
+
+namespace AnswerService.Application.Handlers.Decorators.Cache.Get.VoteType;
+
+public class CacheGetVoteTypesHandler(
+    IVoteTypeCacheRepository cacheRepository,
+    IRequestHandler<GetVoteTypesQuery, CollectionResult<Domain.Entities.VoteType>> inner)
+    : IRequestHandler<GetVoteTypesQuery, CollectionResult<Domain.Entities.VoteType>>
+{
+    public async Task<CollectionResult<Domain.Entities.VoteType>> Handle(GetVoteTypesQuery request,
+        CancellationToken cancellationToken)
+    {
+        var voteTypes = (await cacheRepository.GetByIdsAsync(request.VoteTypeIds,
+            async (idsToFetch, ct) => (await inner.Handle(new GetVoteTypesQuery(idsToFetch.ToArray()), ct)).Data ?? [],
+            cancellationToken)).ToArray();
+
+        if (voteTypes.Length == 0)
+            return CollectionResult<Domain.Entities.VoteType>.VoteTypesNotFound(request.VoteTypeIds.Count);
+
+        return CollectionResult<Domain.Entities.VoteType>.Success(voteTypes);
+    }
+}

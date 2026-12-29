@@ -1,0 +1,192 @@
+using System.Net;
+using AnswerService.Api.Controllers.Base;
+using AnswerService.Api.Dtos.Answer;
+using AnswerService.Api.Extensions;
+using AnswerService.Application.Commands.AnswerCommands;
+using AnswerService.Domain.Dtos.Answer;
+using AnswerService.Domain.Extensions;
+using AnswerService.Domain.Results;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace AnswerService.Api.Controllers;
+
+/// <summary>
+///     Answer controller
+/// </summary>
+/// <response code="401">User is not authenticated</response>
+[Authorize]
+[ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(StatusCodes.Status404NotFound)]
+public class AnswerController(IMediator mediator) : BaseController
+{
+    /// <summary>
+    ///     Creates an answer
+    /// </summary>
+    /// <response code="201">Answer was created successfully</response>
+    /// <response code="400">Validation failed (invalid property)</response>
+    /// <response code="404">User or question not found</response>
+    /// <response code="409">Answer already exists for the question by the user</response>
+    [HttpPost]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<BaseResult<AnswerDto>>> PostAnswer(PostAnswerDto dto,
+        CancellationToken cancellationToken)
+    {
+        var userId = User.GetUserId();
+        var command = new PostAnswerCommand(dto.Body, userId, dto.QuestionId);
+
+        var result = await mediator.Send(command, cancellationToken);
+
+        return result.ToActionResult(HttpStatusCode.Created);
+    }
+
+    /// <summary>
+    ///     Deletes an answer
+    /// </summary>
+    /// <response code="200">Answer was deleted successfully</response>
+    /// <response code="403">User is not authorized to delete the answer</response>
+    /// <response code="404">Answer or user not found</response>
+    [HttpDelete("{answerId:long}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<BaseResult<AnswerDto>>> DeleteAnswer(long answerId,
+        CancellationToken cancellationToken)
+    {
+        var userId = User.GetUserId();
+        var command = new DeleteAnswerCommand(answerId, userId);
+
+        var result = await mediator.Send(command, cancellationToken);
+
+        return result.ToActionResult();
+    }
+
+    /// <summary>
+    ///     Edits an answer
+    /// </summary>
+    /// <response code="200">Answer was edited successfully</response>
+    /// <response code="400">Validation failed (invalid property)</response>
+    /// <response code="403">User is not authorized to edit the answer</response>
+    /// <response code="404">Answer or user not found</response>
+    [HttpPut("{answerId:long}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<BaseResult<AnswerDto>>> EditAnswer(long answerId, EditAnswerDto dto,
+        CancellationToken cancellationToken)
+    {
+        var userId = User.GetUserId();
+        var command = new EditAnswerCommand(answerId, dto.Body, userId);
+
+        var result = await mediator.Send(command, cancellationToken);
+
+        return result.ToActionResult();
+    }
+
+    /// <summary>
+    ///     Accepts an answer
+    /// </summary>
+    /// <response code="200">Answer was accepted successfully</response>
+    /// <response code="403">User is not authorized to accept the answer</response>
+    /// <response code="404">Answer, user, or question not found</response>
+    /// <response code="409">Answer is already accepted or question already has an accepted answer</response>
+    [HttpPatch("{answerId:long}/accept")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<BaseResult<AnswerDto>>> AcceptAnswer(long answerId,
+        CancellationToken cancellationToken)
+    {
+        var userId = User.GetUserId();
+        var command = new AcceptAnswerCommand(answerId, userId);
+
+        var result = await mediator.Send(command, cancellationToken);
+
+        return result.ToActionResult();
+    }
+
+    /// <summary>
+    ///     Revokes acceptance of an answer
+    /// </summary>
+    /// <response code="200">Answer acceptance was revoked successfully</response>
+    /// <response code="403">User is not authorized to revoke acceptance of the answer</response>
+    /// <response code="404">Answer, user, or question not found</response>
+    /// <response code="400">Answer is not accepted</response>
+    [HttpPatch("{answerId:long}/revoke-acceptance")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<BaseResult<AnswerDto>>> RevokeAnswerAcceptance(long answerId,
+        CancellationToken cancellationToken)
+    {
+        var userId = User.GetUserId();
+        var command = new RevokeAcceptanceCommand(answerId, userId);
+
+        var result = await mediator.Send(command, cancellationToken);
+
+        return result.ToActionResult();
+    }
+
+    /// <summary>
+    ///     Downvotes an answer
+    /// </summary>
+    /// <response code="200">Vote was cast successfully</response>
+    /// <response code="403">User is  voting on their own post or has an insufficient reputation</response>
+    /// <response code="404">User, answer or vote type not found</response>
+    /// <response code="409">User has already voted on this answer</response>
+    [HttpPatch("{answerId:long}/downvote")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<BaseResult<VoteAnswerDto>>> DownvoteAnswer(long answerId,
+        CancellationToken cancellationToken)
+    {
+        var userId = User.GetUserId();
+        var command = new DownvoteAnswerCommand(answerId, userId);
+
+        var result = await mediator.Send(command, cancellationToken);
+
+        return result.ToActionResult();
+    }
+
+    /// <summary>
+    ///     Upvotes an answer
+    /// </summary>
+    /// <response code="200">Vote was cast successfully</response>
+    /// <response code="403">User is voting on their own post or has an insufficient reputation</response>
+    /// <response code="404">User, answer or vote type not found</response>
+    /// <response code="409">User has already voted on this answer</response>
+    [HttpPatch("{answerId:long}/upvote")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<BaseResult<VoteAnswerDto>>> UpvoteAnswer(long answerId,
+        CancellationToken cancellationToken)
+    {
+        var userId = User.GetUserId();
+        var command = new UpvoteAnswerCommand(answerId, userId);
+
+        var result = await mediator.Send(command, cancellationToken);
+
+        return result.ToActionResult();
+    }
+
+    /// <summary>
+    ///     Removes vote for an answer
+    /// </summary>
+    /// <response code="200">Vote was removed successfully</response>
+    /// <response code="404">User, answer or vote not found</response>
+    [HttpDelete("{answerId:long}/vote")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<BaseResult<VoteAnswerDto>>> RemoveVote(long answerId,
+        CancellationToken cancellationToken)
+    {
+        var userId = User.GetUserId();
+        var command = new RemoveVoteCommand(answerId, userId);
+
+        var result = await mediator.Send(command, cancellationToken);
+
+        return result.ToActionResult();
+    }
+}
